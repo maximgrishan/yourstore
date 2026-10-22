@@ -1,0 +1,14 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+data/photos/*
+!data/photos/.gitkeep
+data/results/*
+!data/results/.gitkeep
+data/cache/*
+!data/cache/.gitkeep
+data/users.json
+data/limits.json
+data/analytics.jsonl

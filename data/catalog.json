@@ -1,0 +1,93 @@
+[
+  {
+    "id": "product1",
+    "title": "Серый рваный свитер",
+    "gender": "men",
+    "category": "top",
+    "price": 6990,
+    "sizes": ["S", "M", "L", "XL"],
+    "in_stock": true,
+    "tryon": true,
+    "showcase": "data/garments/product1.jpg",
+    "garment": "data/garments/product1.jpg",
+    "source": ""
+  },
+  {
+    "id": "product2",
+    "title": "Чёрная кожаная куртка",
+    "gender": "men",
+    "category": "outerwear",
+    "price": 14990,
+    "sizes": ["S", "M", "L", "XL"],
+    "in_stock": true,
+    "tryon": true,
+    "showcase": "data/garments/product2.jpg",
+    "garment": "data/garments/product2.jpg",
+    "source": ""
+  },
+  {
+    "id": "product3",
+    "title": "Оливковый бомбер",
+    "gender": "men",
+    "category": "outerwear",
+    "price": 9990,
+    "sizes": ["S", "M", "L", "XL"],
+    "in_stock": true,
+    "tryon": true,
+    "showcase": "data/garments/product3.jpg",
+    "garment": "data/garments/product3.jpg",
+    "source": ""
+  },
+  {
+    "id": "product4",
+    "title": "Чёрный кожаный пуховик",
+    "gender": "men",
+    "category": "outerwear",
+    "price": 17990,
+    "sizes": ["S", "M", "L", "XL"],
+    "in_stock": true,
+    "tryon": true,
+    "showcase": "data/garments/product4.jpg",
+    "garment": "data/garments/product4.jpg",
+    "source": ""
+  },
+  {
+    "id": "product1-girl",
+    "title": "Молочный пуховик",
+    "gender": "women",
+    "category": "outerwear",
+    "price": 16990,
+    "sizes": ["S", "M", "L", "XL"],
+    "in_stock": true,
+    "tryon": true,
+    "showcase": "data/garments/product1-girl.jpg",
+    "garment": "data/garments/product1-girl.jpg",
+    "source": ""
+  },
+  {
+    "id": "product2-girl",
+    "title": "Чёрный пуховик с поясом",
+    "gender": "women",
+    "category": "outerwear",
+    "price": 14990,
+    "sizes": ["S", "M", "L", "XL"],
+    "in_stock": true,
+    "tryon": true,
+    "showcase": "data/garments/product2-girl.jpg",
+    "garment": "data/garments/product2-girl.jpg",
+    "source": ""
+  },
+  {
+    "id": "product3-girl",
+    "title": "Чёрный пуховик с капюшоном",
+    "gender": "women",
+    "category": "outerwear",
+    "price": 15990,
+    "sizes": ["S", "M", "L", "XL"],
+    "in_stock": true,
+    "tryon": true,
+    "showcase": "data/garments/product3-girl.jpg",
+    "garment": "data/garments/product3-girl.jpg",
+    "source": ""
+  }
+]
