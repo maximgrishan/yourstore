@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Item = {
   id: string;
@@ -15,6 +15,8 @@ type Catalog = {
   items: Item[];
   total: number;
   nextOffset: number | null;
+  categories: { slug: string; title: string }[];
+  currency: string;
   consent: boolean;
   hasPhoto: boolean;
   limitLeft: number;
@@ -26,14 +28,6 @@ type Result = {
   size: string;
   price: number;
   image: string;
-};
-
-const categories: Record<string, string> = {
-  "": "Все",
-  top: "Верх",
-  bottom: "Низ",
-  dress: "Платья",
-  outerwear: "Верхняя одежда",
 };
 
 type TgBackButton = {
@@ -58,8 +52,80 @@ declare global {
   }
 }
 
-function money(value: number) {
-  return `${new Intl.NumberFormat("ru-RU").format(value)} ₽`;
+function CategoryTabs({
+  tabs,
+  category,
+  onPick,
+}: {
+  tabs: { slug: string; title: string }[];
+  category: string;
+  onPick: (value: string) => void;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  const sync = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    setEdges({
+      left: el.scrollLeft > 2,
+      right: max - el.scrollLeft > 2,
+    });
+  }, []);
+
+  useEffect(() => {
+    sync();
+    const el = scroller.current;
+    if (!el) return;
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    window.addEventListener("resize", sync);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", sync);
+    };
+  }, [sync]);
+
+  return (
+    <div className={`tabs-wrap${edges.left ? " fade-left" : ""}${edges.right ? " fade-right" : ""}`}>
+      <div className="tabs" ref={scroller} onScroll={sync}>
+        <button className={category === "" ? "on" : ""} onClick={() => onPick("")}>Все</button>
+        {tabs.map((tab) => (
+          <button key={tab.slug} className={category === tab.slug ? "on" : ""} onClick={() => onPick(tab.slug)}>
+            {tab.title}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function money(value: number, currency: string) {
+  return `${new Intl.NumberFormat("ru-RU").format(value)} ${currency}`;
+}
+
+function Photo({ src, alt }: { src: string; alt: string }) {
+  const [on, setOn] = useState(false);
+  return (
+    <span className={on ? "photo on" : "photo"}>
+      <img src={src} alt={alt} onLoad={() => setOn(true)} />
+    </span>
+  );
+}
+
+function CatalogSkeleton() {
+  return (
+    <div className="catalog">
+      {Array.from({ length: 6 }, (_, index) => (
+        <div className="card ghost" key={index}>
+          <div className="bone" />
+          <div className="bone-line" />
+          <div className="bone-line short" />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 async function call(path: string, init?: RequestInit) {
@@ -78,12 +144,14 @@ async function call(path: string, init?: RequestInit) {
 }
 
 export function Shop() {
-  const [gender, setGender] = useState<"women" | "men">("women");
+  const [gender, setGender] = useState<"men" | "women">("men");
   const [category, setCategory] = useState("");
+  const [tabs, setTabs] = useState<{ slug: string; title: string }[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [consent, setConsent] = useState<boolean | null>(null);
   const [hasPhoto, setHasPhoto] = useState(false);
+  const [nextPhoto, setNextPhoto] = useState<File | null>(null);
   const [limitLeft, setLimitLeft] = useState<number | null>(null);
   const [item, setItem] = useState<Item | null>(null);
   const [size, setSize] = useState("");
@@ -93,6 +161,12 @@ export function Shop() {
   const [error, setError] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [ready, setReady] = useState(false);
+  const [nativeBack, setNativeBack] = useState(false);
+  const [fitting, setFitting] = useState(false);
+  const [listLoading, setListLoading] = useState(true);
+  const [currency, setCurrency] = useState("₽");
+  const [checkout, setCheckout] = useState(false);
 
   const load = useCallback(async (offset: number) => {
     const params = new URLSearchParams({
@@ -105,32 +179,54 @@ export function Shop() {
   }, [gender, category]);
 
   useEffect(() => {
-    const boot = () => {
+    if (!document.querySelector("script[data-tg-webapp]")) {
+      const script = document.createElement("script");
+      script.src = "https://telegram.org/js/telegram-web-app.js";
+      script.dataset.tgWebapp = "1";
+      document.head.appendChild(script);
+    }
+    let stopped = false;
+    const started = Date.now();
+    const tick = () => {
+      if (stopped) return;
       const app = window.Telegram?.WebApp;
-      if (!app) return false;
-      app.ready();
-      app.expand();
-      app.setHeaderColor?.("bg_color");
-      app.setBackgroundColor?.("secondary_bg_color");
-      return true;
+      const host = window.location.hostname;
+      const local = host === "localhost" || host === "127.0.0.1";
+      if (app) {
+        app.ready();
+        app.expand();
+        app.setHeaderColor?.("bg_color");
+        app.setBackgroundColor?.("secondary_bg_color");
+      }
+      if (local || app?.initData || Date.now() - started > 2000) {
+        setReady(true);
+        return;
+      }
+      window.setTimeout(tick, 50);
     };
-    if (boot()) return;
-    const timer = window.setInterval(() => {
-      if (boot()) window.clearInterval(timer);
-    }, 50);
-    return () => window.clearInterval(timer);
+    tick();
+    return () => {
+      stopped = true;
+    };
   }, []);
 
   useEffect(() => {
     const back = window.Telegram?.WebApp?.BackButton;
+    setNativeBack(Boolean(back && window.Telegram?.WebApp?.initData));
     if (!back) return;
     const close = () => {
       if (result) {
         setResult(null);
         return;
       }
+      if (checkout) {
+        setCheckout(false);
+        setError("");
+        return;
+      }
       setItem(null);
       setSize("");
+      setNextPhoto(null);
       setError("");
     };
     if (item || result) {
@@ -140,27 +236,40 @@ export function Shop() {
       back.hide();
     }
     return () => back.offClick(close);
-  }, [item, result]);
+  }, [item, result, checkout]);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [item?.id, result?.tryonId, gender, category, fitting, checkout, consent]);
+
+  useEffect(() => {
+    if (!ready) return;
     let live = true;
     setError("");
+    setListLoading(true);
     load(0)
       .then((data) => {
         if (!live) return;
         setItems(data.items);
         setNextOffset(data.nextOffset);
+        setTabs(data.categories ?? []);
         setConsent(data.consent);
         setHasPhoto(data.hasPhoto);
         setLimitLeft(data.limitLeft);
+        if (data.currency) setCurrency(data.currency);
       })
       .catch((reason: Error) => {
         if (live) setError(reason.message);
+      })
+      .finally(() => {
+        if (live) setListLoading(false);
       });
     return () => {
       live = false;
     };
-  }, [load]);
+  }, [load, ready]);
 
   async function agree() {
     setBusy(true);
@@ -176,38 +285,64 @@ export function Shop() {
   }
 
   async function tryOn(file?: File) {
-    if (!item || !size) return;
+    const photo = file ?? nextPhoto ?? undefined;
+    if (file) setNextPhoto(file);
+    if (!item || !size) {
+      if (!size) setError("Выберите размер");
+      return;
+    }
     setBusy(true);
+    setFitting(true);
     setError("");
     setResult(null);
     try {
       const body = new FormData();
       body.set("garmentId", item.id);
       body.set("size", size);
-      if (file) body.set("photo", file);
+      if (photo) body.set("photo", photo);
       const data = await call("/api/tryon", { method: "POST", body });
       const imageResponse = (await call(`/api/result/${data.tryonId}`)) as Response;
       const image = URL.createObjectURL(await imageResponse.blob());
       setResult({ ...data, image });
       setLimitLeft(data.limitLeft);
       setHasPhoto(true);
+      setNextPhoto(null);
       setOrdered(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не получилось");
     } finally {
       setBusy(false);
+      setFitting(false);
     }
   }
 
+  function goBack() {
+    if (result) {
+      setResult(null);
+      return;
+    }
+    if (checkout) {
+      setCheckout(false);
+      setError("");
+      return;
+    }
+    setItem(null);
+    setSize("");
+    setNextPhoto(null);
+    setError("");
+  }
+
   async function order() {
-    if (!result) return;
+    if (!item || (!result && !size)) return;
     setBusy(true);
     setError("");
     try {
       await call("/api/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tryonId: result.tryonId, name, phone }),
+        body: JSON.stringify(result
+          ? { tryonId: result.tryonId, name, phone }
+          : { garmentId: item.id, size, name, phone }),
       });
       setOrdered(true);
     } catch (reason) {
@@ -239,11 +374,14 @@ export function Shop() {
     );
   }
 
-  if (busy && !result) {
+  if (fitting) {
     return (
       <main className="app wait">
-        <h1 className="nav-title">Примеряю</h1>
-        <p className="note">Обычно это занимает 10–40 секунд. Не закрывайте окно.</p>
+        <div className="wait-card">
+          <div className="spinner" />
+          <h1 className="nav-title">Примеряю</h1>
+          <p className="note">Обычно это занимает 10–40 секунд. Не закрывайте окно.</p>
+        </div>
       </main>
     );
   }
@@ -251,13 +389,13 @@ export function Shop() {
   if (result && item) {
     return (
       <main className="app">
-        <button className="back" onClick={() => setResult(null)}>Назад</button>
+        {nativeBack ? null : <button className="back" type="button" onClick={goBack}>‹ Назад</button>}
         <div className="result">
           <img src={result.image} alt={result.title} />
         </div>
         <div className="block">
           <h2>{result.title}</h2>
-          <p className="nav-sub">Размер {result.size} · {money(result.price)}</p>
+          <p className="nav-sub">Размер {result.size} · {money(result.price, currency)}</p>
         </div>
         {error ? <p className="error">{error}</p> : null}
         {ordered ? (
@@ -291,14 +429,14 @@ export function Shop() {
 
   if (item) {
     return (
-      <main className="app">
-        <button className="back" onClick={() => { setItem(null); setSize(""); setError(""); }}>Назад</button>
+      <main className="app detail">
+        {nativeBack ? null : <button className="back" type="button" onClick={goBack}>‹ Назад</button>}
         <div className="hero">
           <img src={`/api/media/${item.id}`} alt={item.title} />
         </div>
         <div className="block">
           <h2>{item.title}</h2>
-          <p className="nav-sub">{money(item.price)}</p>
+          <p className="nav-sub">{money(item.price, currency)}</p>
           <p className="section-label">Размер</p>
           <div className="sizes">
             {item.sizes.map((value) => (
@@ -308,28 +446,52 @@ export function Shop() {
             ))}
           </div>
           {error ? <p className="error">{error}</p> : null}
-          <p className="note">
-            Встаньте прямо, при хорошем свете, в полный рост: голова и ступни в кадре. Высота фото от 1000 пикселей.
-          </p>
-          {hasPhoto ? (
-            <button className="btn" disabled={!size || busy} onClick={() => tryOn()}>
-              Примерить на прошлое фото
-            </button>
-          ) : null}
-          <label className={hasPhoto ? "linkish" : "btn"}>
-            {hasPhoto ? "Другое фото" : "Выбрать фото и примерить"}
-            <input
-              hidden
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={!size || busy}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) void tryOn(file);
-              }}
-            />
-          </label>
+          {checkout ? (
+            ordered ? (
+              <p className="note">Заказ отправлен менеджеру.</p>
+            ) : (
+              <>
+                <label className="field">
+                  <span>Имя</span>
+                  <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" />
+                </label>
+                <label className="field">
+                  <span>Телефон</span>
+                  <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="tel" />
+                </label>
+                <button className="btn" disabled={busy} onClick={order}>Заказать</button>
+              </>
+            )
+          ) : (
+            <>
+              <p className="note">
+                Встаньте прямо, при хорошем свете, в полный рост: голова и ступни в кадре. Высота фото от 1000 пикселей.
+              </p>
+              {hasPhoto || nextPhoto ? (
+                <button className="btn" disabled={!size || busy} onClick={() => tryOn()}>
+                  Примерить на прошлое фото
+                </button>
+              ) : null}
+              <label className={hasPhoto || nextPhoto ? "linkish" : "btn"}>
+                {hasPhoto || nextPhoto ? "Другое фото" : "Выбрать фото и примерить"}
+                <input
+                  hidden
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={busy}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) void tryOn(file);
+                  }}
+                />
+              </label>
+              <p className="or">или</p>
+              <button className="linkish" disabled={!size || busy} onClick={() => { setError(""); setOrdered(false); setCheckout(true); }}>
+                Заказать без примерки
+              </button>
+            </>
+          )}
         </div>
       </main>
     );
@@ -340,33 +502,27 @@ export function Shop() {
       <h1 className="nav-title">Магазин</h1>
       <p className="nav-sub">{limitLeft === null ? "" : `Примерок сегодня: ${limitLeft}`}</p>
       <div className="segment">
-        {(["women", "men"] as const).map((value) => (
+        {(["men", "women"] as const).map((value) => (
           <button key={value} className={gender === value ? "on" : ""} onClick={() => setGender(value)}>
-            {value === "women" ? "Женское" : "Мужское"}
+            {value === "men" ? "Мужское" : "Женское"}
           </button>
         ))}
       </div>
-      <div className="tabs">
-        {Object.entries(categories).map(([value, label]) => (
-          <button key={value} className={category === value ? "on" : ""} onClick={() => setCategory(value)}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <CategoryTabs tabs={tabs} category={category} onPick={setCategory} />
       {error ? <p className="error">{error}</p> : null}
-      {items.length === 0 ? <p className="note">В этом разделе пока нет вещей.</p> : null}
-      <div className="section">
-        {items.map((entry) => (
-          <button key={entry.id} className="cell" onClick={() => { setItem(entry); setSize(""); setError(""); }}>
-            <img src={`/api/media/${entry.id}`} alt="" />
-            <span className="cell-body">
-              <span className="cell-title">{entry.title}</span>
-              <span className="cell-sub">{money(entry.price)}</span>
-            </span>
-            <span className="chevron" />
-          </button>
-        ))}
-      </div>
+      {listLoading ? <CatalogSkeleton /> : null}
+      {!listLoading && items.length === 0 ? <p className="note">В этом разделе пока нет вещей.</p> : null}
+      {!listLoading ? (
+        <div className="catalog">
+          {items.map((entry) => (
+            <button key={entry.id} className="card" onClick={() => { setItem(entry); setSize(""); setNextPhoto(null); setCheckout(false); setOrdered(false); setError(""); }}>
+              <Photo src={`/api/media/${entry.id}`} alt="" />
+              <span className="card-title">{entry.title}</span>
+              <span className="card-sub">{money(entry.price, currency)}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       {nextOffset !== null ? (
         <button className="linkish more" onClick={() => {
           if (nextOffset === null) return;

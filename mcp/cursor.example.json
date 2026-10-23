@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "yourstore": {
+      "command": "node",
+      "args": ["D:/gm/Продукты/yourstore/mcp/server.js"]
+    }
+  }
+}

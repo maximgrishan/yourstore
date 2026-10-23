@@ -1,16 +1,14 @@
 import { randomBytes } from "crypto";
-import { readFile } from "fs/promises";
-import path from "path";
 import { NextResponse } from "next/server";
 
 import { isUser, readUser } from "@/lib/auth";
 import { lookupCache } from "@/lib/cache";
 import { findItem } from "@/lib/catalog";
 import { env } from "@/lib/env";
+import { readGarment } from "@/lib/garments";
 import { limitLeft, incrementLimit } from "@/lib/limits";
 import { PhotoError, normalizePhoto } from "@/lib/photo";
 import { appendEvent, saveResult } from "@/lib/results";
-import { ROOT } from "@/lib/paths";
 import { clearBusy, markBusy, tryOn, TryOnError } from "@/lib/tryon";
 import { activePhoto, hasConsent, readPhoto, savePhoto } from "@/lib/users";
 
@@ -54,8 +52,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Уже идёт примерка, подождите." }, { status: 409 });
   }
   try {
-    const garmentPath = path.resolve(ROOT, item.garment);
-    const garment = await readFile(garmentPath);
+    const garment = await readGarment(item.imagePath);
     const cached = await lookupCache(person, item.id);
     if (!cached && (await limitLeft(user.id)) <= 0) {
       return NextResponse.json(

@@ -1,7 +1,7 @@
 import { env } from "./env";
 import { lookupCache, putCache } from "./cache";
 
-const model = "prunaai/p-image-try-on";
+const model = env.replicateModel;
 const predictUrl = `https://api.replicate.com/v1/models/${model}/predictions`;
 const filesUrl = "https://api.replicate.com/v1/files";
 
