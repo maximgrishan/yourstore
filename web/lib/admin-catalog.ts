@@ -1,6 +1,6 @@
 import { randomBytes } from "crypto";
 
-import { listAllItems, listCategories, listSuppliers, shopCurrency } from "./catalog";
+import { listAllItems, listCategories, listSuppliers, normalizeSizes, shopCurrency, shopDelivery, type SizeOption } from "./catalog";
 import { uploadGarment } from "./garments";
 import { slugify } from "./slug";
 import { db, hasDb } from "./supabase";
@@ -18,6 +18,15 @@ export async function saveCurrency(value: string) {
   return shopCurrency();
 }
 
+export async function saveDelivery(value: string) {
+  assertDb();
+  const text = value.trim();
+  if (text.length > 300) throw new Error("Текст доставки слишком длинный");
+  const { error } = await db().from("shop_settings").upsert({ key: "delivery", value: text });
+  if (error) throw new Error(error.message);
+  return shopDelivery();
+}
+
 export async function addCategory(title: string, sort: number) {
   assertDb();
   const base = slugify(title);
@@ -33,9 +42,11 @@ export async function addCategory(title: string, sort: number) {
   return data;
 }
 
-export async function editCategory(id: string, title: string, sort: number) {
+export async function editCategory(id: string, title: string, sort: number, fitHint: string) {
   assertDb();
-  const { error } = await db().from("categories").update({ title, sort }).eq("id", id);
+  const hint = fitHint.trim();
+  if (hint.length > 200) throw new Error("Подсказка слишком длинная");
+  const { error } = await db().from("categories").update({ title, sort, fit_hint: hint }).eq("id", id);
   if (error) throw new Error(error.message);
 }
 
@@ -84,8 +95,8 @@ export async function removeCategory(id: string) {
   if (error) throw new Error(error.message);
 }
 
-function cleanSizes(sizes: string[]) {
-  return [...new Set(sizes.map((size) => size.trim()).filter(Boolean))];
+function cleanSizes(sizes: SizeOption[]) {
+  return normalizeSizes(sizes);
 }
 
 async function uniqueId(title: string) {
@@ -103,7 +114,7 @@ export async function saveProduct(input: {
   categoryId: string;
   supplierId: string;
   price: number;
-  sizes: string[];
+  sizes: SizeOption[];
   inStock: boolean;
   tryon: boolean;
   file?: { name: string; bytes: Buffer; type: string };

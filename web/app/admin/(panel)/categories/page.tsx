@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-type Category = { id: string; slug: string; title: string; sort: number };
+type Category = { id: string; slug: string; title: string; sort: number; fitHint?: string };
 
 export default function CategoriesPage() {
   const [rows, setRows] = useState<Category[]>([]);
@@ -66,6 +66,7 @@ export default function CategoriesPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Название</TableHead>
+              <TableHead>Подсказка для примерки</TableHead>
               <TableHead>Порядок</TableHead>
               <TableHead />
             </TableRow>
@@ -81,7 +82,24 @@ export default function CategoriesPage() {
                       const response = await fetch(`/api/admin/categories/${row.id}`, {
                         method: "PATCH",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ title: event.target.value, sort: row.sort }),
+                        body: JSON.stringify({ title: event.target.value, sort: row.sort, fitHint: row.fitHint || "" }),
+                      });
+                      const data = await response.json();
+                      if (!response.ok) toast.error(data.error || "Не получилось");
+                      else await load();
+                    }}
+                  />
+                </TableCell>
+                <TableCell>
+                  <Input
+                    key={`${row.id}-${row.fitHint || ""}`}
+                    defaultValue={row.fitHint || ""}
+                    onBlur={async (event) => {
+                      if (event.target.value === (row.fitHint || "")) return;
+                      const response = await fetch(`/api/admin/categories/${row.id}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ title: row.title, sort: row.sort, fitHint: event.target.value }),
                       });
                       const data = await response.json();
                       if (!response.ok) toast.error(data.error || "Не получилось");
@@ -98,7 +116,7 @@ export default function CategoriesPage() {
                       const response = await fetch(`/api/admin/categories/${row.id}`, {
                         method: "PATCH",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ title: row.title, sort: next }),
+                        body: JSON.stringify({ title: row.title, sort: next, fitHint: row.fitHint || "" }),
                       });
                       const data = await response.json();
                       if (!response.ok) toast.error(data.error || "Не получилось");

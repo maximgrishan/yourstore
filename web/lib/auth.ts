@@ -7,6 +7,7 @@ export type TgUser = {
   id: number;
   username?: string;
   first_name?: string;
+  last_name?: string;
 };
 
 export async function readUser(request: Request): Promise<TgUser | NextResponse> {
@@ -49,7 +50,7 @@ function verifyInitData(initData: string, botToken: string): TgUser | null {
   try {
     const user = JSON.parse(params.get("user") || "") as TgUser;
     if (!user?.id) return null;
-    return { id: Number(user.id), username: user.username, first_name: user.first_name };
+    return { id: Number(user.id), username: user.username, first_name: user.first_name, last_name: user.last_name };
   } catch {
     return null;
   }

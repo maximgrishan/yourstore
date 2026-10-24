@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { assertDb, saveCurrency } from "@/lib/admin-catalog";
+import { assertDb, saveCurrency, saveDelivery } from "@/lib/admin-catalog";
 import { guard } from "@/lib/admin-guard";
-import { shopCurrency } from "@/lib/catalog";
+import { shopCurrency, shopDelivery } from "@/lib/catalog";
 
 export const runtime = "nodejs";
 
@@ -11,7 +11,7 @@ export async function GET() {
   if (denied) return denied;
   try {
     assertDb();
-    return NextResponse.json({ currency: await shopCurrency() });
+    return NextResponse.json({ currency: await shopCurrency(), delivery: await shopDelivery() });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Не получилось" }, { status: 500 });
   }
@@ -23,7 +23,8 @@ export async function PUT(request: Request) {
   const body = await request.json().catch(() => ({}));
   try {
     const currency = await saveCurrency(String(body.currency || ""));
-    return NextResponse.json({ currency });
+    const delivery = await saveDelivery(String(body.delivery || ""));
+    return NextResponse.json({ currency, delivery });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Не получилось" }, { status: 400 });
   }

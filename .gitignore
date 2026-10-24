@@ -10,3 +10,4 @@ data/limits.json
 data/analytics.jsonl
 node_modules/
 web/.next/
+*.zip

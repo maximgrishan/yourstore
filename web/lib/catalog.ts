@@ -4,13 +4,21 @@ import path from "path";
 import { DATA } from "./paths";
 import { db, hasDb } from "./supabase";
 
+export type SizeOption = {
+  label: string;
+  caption: string;
+  chest: string;
+  waist: string;
+  hips: string;
+};
+
 export type Item = {
   id: string;
   title: string;
   gender: string;
   category: string;
   price: number;
-  sizes: string[];
+  sizes: SizeOption[];
   inStock: boolean;
   tryon: boolean;
   imagePath: string;
@@ -23,6 +31,7 @@ export type Category = {
   slug: string;
   title: string;
   sort: number;
+  fitHint: string;
 };
 
 export type Supplier = Category;
@@ -53,7 +62,7 @@ type ProductRow = {
   title: string;
   gender: string;
   price: number;
-  sizes: string[];
+  sizes: unknown;
   in_stock: boolean;
   tryon: boolean;
   image_path: string;
@@ -74,6 +83,25 @@ function supplierTitle(row: ProductRow) {
   return value?.title ?? "";
 }
 
+export function normalizeSizes(value: unknown): SizeOption[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const sizes: SizeOption[] = [];
+  for (const entry of value) {
+    const label = (typeof entry === "string" ? entry : String((entry as { label?: unknown })?.label || "")).trim();
+    const field = (key: "caption" | "chest" | "waist" | "hips") =>
+      typeof entry === "string" ? "" : String((entry as Record<string, unknown>)?.[key] || "").trim();
+    if (!label || seen.has(label)) continue;
+    seen.add(label);
+    sizes.push({ label, caption: field("caption"), chest: field("chest"), waist: field("waist"), hips: field("hips") });
+  }
+  return sizes;
+}
+
+export function hasSize(sizes: SizeOption[], label: string) {
+  return sizes.some((entry) => entry.label === label);
+}
+
 function mapRow(row: ProductRow): Item {
   return {
     id: row.id,
@@ -81,7 +109,7 @@ function mapRow(row: ProductRow): Item {
     gender: row.gender,
     category: categorySlug(row),
     price: row.price,
-    sizes: row.sizes ?? [],
+    sizes: normalizeSizes(row.sizes),
     inStock: row.in_stock,
     tryon: row.tryon,
     imagePath: row.image_path,
@@ -100,7 +128,7 @@ async function fileCatalog(): Promise<Item[]> {
       gender: entry.gender,
       category: entry.category,
       price: Number(entry.price),
-      sizes: entry.sizes.map(String),
+      sizes: normalizeSizes(entry.sizes),
       inStock: Boolean(entry.in_stock),
       tryon: Boolean(entry.tryon),
       imagePath: entry.garment || entry.showcase,
@@ -120,18 +148,31 @@ export async function listCategories(): Promise<Category[]> {
       slug,
       title: fallbackTitles[slug] || slug,
       sort: index + 1,
+      fitHint: "",
     }));
   }
-  const { data, error } = await db().from("categories").select("id, slug, title, sort").order("sort");
+  const { data, error } = await db().from("categories").select("id, slug, title, sort, fit_hint").order("sort");
   if (error) throw new Error(error.message);
-  return (data ?? []) as Category[];
+  return (data ?? []).map((row) => ({
+    id: row.id as string,
+    slug: row.slug as string,
+    title: row.title as string,
+    sort: row.sort as number,
+    fitHint: String(row.fit_hint || ""),
+  }));
 }
 
 export async function listSuppliers(): Promise<Supplier[]> {
   if (!hasDb()) return [];
   const { data, error } = await db().from("suppliers").select("id, slug, title, sort").order("sort");
   if (error) throw new Error(error.message);
-  return (data ?? []) as Supplier[];
+  return (data ?? []).map((row) => ({
+    id: row.id as string,
+    slug: row.slug as string,
+    title: row.title as string,
+    sort: row.sort as number,
+    fitHint: "",
+  }));
 }
 
 export async function shopCurrency() {
@@ -139,6 +180,13 @@ export async function shopCurrency() {
   const { data, error } = await db().from("shop_settings").select("value").eq("key", "currency").maybeSingle();
   if (error) throw new Error(error.message);
   return data?.value?.trim() || "₽";
+}
+
+export async function shopDelivery() {
+  if (!hasDb()) return "";
+  const { data, error } = await db().from("shop_settings").select("value").eq("key", "delivery").maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.value?.trim() || "";
 }
 
 async function products(liveOnly: boolean) {
@@ -151,6 +199,12 @@ async function products(liveOnly: boolean) {
   const { data, error } = await query.order("created_at");
   if (error) throw new Error(error.message);
   return ((data ?? []) as ProductRow[]).map(mapRow);
+}
+
+export async function categoriesForGender(gender: string) {
+  const items = (await products(true)).filter((item) => item.gender === gender || item.gender === "unisex");
+  const slugs = new Set(items.map((item) => item.category));
+  return (await listCategories()).filter((entry) => slugs.has(entry.slug));
 }
 
 export async function listItems(gender: string, category: string, offset: number, limit: number) {

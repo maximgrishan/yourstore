@@ -72,6 +72,7 @@ async function createPrediction(personUrl: string, garmentUrl: string): Promise<
       input: {
         person_image: personUrl,
         garment_images: [garmentUrl],
+        prompt: "Put the garment from the product photo on the person. Keep the person's face, pose and background.",
         preserve_input_size: true,
         turbo: false,
       },

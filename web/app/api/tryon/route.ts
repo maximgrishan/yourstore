@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 
 import { isUser, readUser } from "@/lib/auth";
 import { lookupCache } from "@/lib/cache";
-import { findItem } from "@/lib/catalog";
+import { findItem, hasSize } from "@/lib/catalog";
 import { env } from "@/lib/env";
 import { readGarment } from "@/lib/garments";
 import { limitLeft, incrementLimit } from "@/lib/limits";
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   if (!item || !item.tryon || !item.inStock) {
     return NextResponse.json({ error: "Такой вещи нет." }, { status: 404 });
   }
-  if (!item.sizes.includes(size)) {
+  if (!hasSize(item.sizes, size)) {
     return NextResponse.json({ error: "Такого размера нет." }, { status: 400 });
   }
   const upload = form.get("photo");

@@ -99,6 +99,13 @@ async function putImage(id, source) {
   return imagePath;
 }
 
+function asSizes(sizes) {
+  const list = Array.isArray(sizes) && sizes.length ? sizes : ["S", "M", "L", "XL"];
+  return list.map((size) => (
+    typeof size === "string" ? { label: size, caption: "" } : { label: String(size.label || ""), caption: String(size.caption || "") }
+  )).filter((size) => size.label);
+}
+
 export async function createProduct(input) {
   const title = String(input.title || "").trim();
   if (!title) throw new Error("Нужно название");
@@ -112,7 +119,7 @@ export async function createProduct(input) {
     category_id: await categoryId(input.category),
     supplier_id: await supplierId(input.supplier),
     price: Number(input.price),
-    sizes: input.sizes?.length ? input.sizes : ["S", "M", "L", "XL"],
+    sizes: asSizes(input.sizes),
     in_stock: input.in_stock !== false,
     tryon: input.tryon !== false,
     image_path: imagePath,
@@ -131,7 +138,7 @@ export async function updateProduct(input) {
   if (input.category) row.category_id = await categoryId(input.category);
   if (input.supplier !== undefined) row.supplier_id = await supplierId(input.supplier);
   if (input.price !== undefined) row.price = Number(input.price);
-  if (input.sizes) row.sizes = input.sizes;
+  if (input.sizes) row.sizes = asSizes(input.sizes);
   if (input.in_stock !== undefined) row.in_stock = Boolean(input.in_stock);
   if (input.tryon !== undefined) row.tryon = Boolean(input.tryon);
   const imagePath = await putImage(id, input);

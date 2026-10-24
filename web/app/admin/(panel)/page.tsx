@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 type Category = { id: string; slug: string; title: string };
 type Supplier = { id: string; title: string };
+type SizeOption = { label: string; caption: string; chest: string; waist: string; hips: string };
 type Product = {
   id: string;
   title: string;
@@ -21,10 +22,13 @@ type Product = {
   supplierId: string;
   supplier: string;
   price: number;
-  sizes: string[];
+  sizes: SizeOption[];
   inStock: boolean;
   tryon: boolean;
 };
+
+const blankSize = (label: string): SizeOption => ({ label, caption: "", chest: "", waist: "", hips: "" });
+const emptySizes: SizeOption[] = ["S", "M", "L", "XL"].map(blankSize);
 
 const empty = {
   id: "",
@@ -33,7 +37,7 @@ const empty = {
   categoryId: "",
   supplierId: "",
   price: "",
-  sizes: "S, M, L, XL",
+  sizes: emptySizes,
   inStock: true,
   tryon: true,
 };
@@ -73,7 +77,7 @@ export default function ProductsPage() {
       categoryId: category?.id || "",
       supplierId: row.supplierId || "",
       price: String(row.price),
-      sizes: row.sizes.join(", "),
+      sizes: row.sizes?.length ? row.sizes : emptySizes,
       inStock: row.inStock,
       tryon: row.tryon,
     });
@@ -87,7 +91,7 @@ export default function ProductsPage() {
         <h1 className="text-2xl font-semibold">Товары</h1>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button onClick={() => { setForm({ ...empty, categoryId: categories[0]?.id || "" }); setFile(null); }}>Добавить</Button>
+            <Button onClick={() => { setForm({ ...empty, sizes: emptySizes.map((size) => ({ ...size })), categoryId: categories[0]?.id || "" }); setFile(null); }}>Добавить</Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
@@ -103,7 +107,7 @@ export default function ProductsPage() {
                 body.set("categoryId", form.categoryId);
                 body.set("supplierId", form.supplierId);
                 body.set("price", form.price);
-                body.set("sizes", form.sizes);
+                body.set("sizes", JSON.stringify(form.sizes));
                 body.set("inStock", String(form.inStock));
                 body.set("tryon", String(form.tryon));
                 if (file) body.set("image", file);
@@ -164,8 +168,38 @@ export default function ProductsPage() {
                 <Input value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} />
               </div>
               <div className="space-y-2">
-                <Label>Размеры через запятую</Label>
-                <Input value={form.sizes} onChange={(event) => setForm({ ...form, sizes: event.target.value })} />
+                <Label>Размеры</Label>
+                {form.sizes.map((size, index) => (
+                  <div key={index} className="grid grid-cols-2 gap-2 rounded-md border border-border p-3">
+                    {([
+                      ["label", "Размер"],
+                      ["caption", "RU"],
+                      ["chest", "Грудь, см"],
+                      ["waist", "Талия, см"],
+                      ["hips", "Бёдра, см"],
+                    ] as const).map(([key, placeholder]) => (
+                      <Input
+                        key={key}
+                        value={size[key]}
+                        placeholder={placeholder}
+                        onChange={(event) => {
+                          const sizes = form.sizes.map((entry, place) => place === index ? { ...entry, [key]: event.target.value } : entry);
+                          setForm({ ...form, sizes });
+                        }}
+                      />
+                    ))}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setForm({ ...form, sizes: form.sizes.filter((_, place) => place !== index) })}
+                    >
+                      Убрать
+                    </Button>
+                  </div>
+                ))}
+                <Button type="button" variant="outline" onClick={() => setForm({ ...form, sizes: [...form.sizes, blankSize("")] })}>
+                  Размер
+                </Button>
               </div>
               <div className="space-y-2">
                 <Label>Фото</Label>

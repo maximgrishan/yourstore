@@ -14,7 +14,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const sort = Number(body.sort ?? 0);
   if (!title) return NextResponse.json({ error: "Нужно название" }, { status: 400 });
   try {
-    await editCategory(id, title, Number.isFinite(sort) ? sort : 0);
+    await editCategory(id, title, Number.isFinite(sort) ? sort : 0, String(body.fitHint || ""));
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Не получилось" }, { status: 400 });
